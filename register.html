@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Регистрация команды · AIESEC × NVS</title>
+<meta name="description" content="Регистрация команды на хакатон AIESEC × NVS: название, капитан и участники.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start;margin-top:clamp(28px,6vw,72px)}
+.left{position:sticky;top:32px}
+.left .lead{margin:18px 0 22px}
+.rules{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}
+.rules li{display:flex;gap:12px;align-items:baseline;color:var(--mute)}
+.rules b{color:#fff;font-weight:600;min-width:5.4em}
+form.panel{padding:clamp(20px,3vw,32px);display:grid;gap:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:7px;color:rgba(255,255,255,.85)}
+label i{font-style:normal;color:var(--mute);font-weight:400}
+input[type=text],textarea{width:100%;min-height:50px;padding:12px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(5,10,34,.45);outline:none;transition:border-color .2s}
+input:focus,textarea:focus{border-color:var(--s)}
+textarea{min-height:150px;resize:vertical}
+.cnt{display:block;margin-top:6px;font-size:13px;color:var(--mute);min-height:1.2em}
+.err{color:var(--err);font-size:14px;min-height:1.2em;margin:0}
+.done{display:none;padding:clamp(24px,4vw,40px);text-align:center}
+.done .ok{width:72px;height:72px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;background:rgba(61,220,132,.16);border:1px solid var(--ok);font-size:34px;color:var(--ok)}
+.done h2{font-size:30px}
+.done .acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}
+a.btn{text-decoration:none}
+.banner{margin-top:16px;padding:12px 16px;border-radius:14px;background:rgba(255,122,138,.14);border:1px solid rgba(255,122,138,.5);font-size:14px;display:none}
+.foot{margin-top:48px;color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.left{position:static}}
+@media(max-width:480px){.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand"><img class="a" src="https://aiesec.org.kz/brand/aiesec-white.svg" alt="AIESEC"><span class="x">×</span><img class="n" src="nvs.svg" alt="NVS"></header>
+
+  <main class="hero">
+    <section class="left">
+      <span class="pill"><span class="dot"></span><span>Регистрация открыта</span></span>
+      <h1 style="margin-top:18px">Зарегистрируй<br>команду для <span class="g"><span class="N">N</span><span class="V">V</span><span class="S">S</span></span>.</h1>
+      <p class="lead">Капитан заполняет форму один раз за всю команду. Название, которое вы здесь укажете, понадобится при сдаче решения.</p>
+      <ul class="rules">
+        <li><b>Заполняет</b>капитан, один раз за команду</li>
+        <li><b>Состав</b>все участники, включая капитана</li>
+        <li><b>Название</b>то же, что потом при сдаче решения</li>
+        <li><b>Правки</b>отправь форму ещё раз с тем же названием и тем же Telegram капитана</li>
+      </ul>
+      <div class="banner" id="noEndpoint">Форма ещё не подключена к таблице: организатору нужно вставить адрес скрипта в CONFIG.</div>
+    </section>
+
+    <section>
+      <form class="panel" id="f" novalidate>
+        <div><label for="teamName">Название команды</label><input id="teamName" type="text" required autocomplete="off" maxlength="80" placeholder="Как называется ваша команда"></div>
+        <div class="row2">
+          <div><label for="captain">Капитан</label><input id="captain" type="text" required placeholder="Имя и фамилия" autocomplete="name" maxlength="120"></div>
+          <div><label for="tg">Telegram капитана</label><input id="tg" type="text" required placeholder="@username" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        </div>
+        <div>
+          <label for="members">Участники команды <i>— по одному на строку, включая капитана</i></label>
+          <textarea id="members" required placeholder="Имя Фамилия&#10;Имя Фамилия&#10;…"></textarea>
+          <span class="cnt" id="cnt"></span>
+        </div>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn" id="send" type="submit">Зарегистрировать команду →</button>
+      </form>
+
+      <div class="panel done" id="done" aria-live="polite">
+        <div class="ok">✓</div>
+        <h2 id="doneTitle">Команда зарегистрирована</h2>
+        <p class="mute" id="doneText"></p>
+        <div class="acts">
+          <button class="btn ghost" id="edit" type="button">Изменить данные</button>
+          <a class="btn" href="./">К сдаче решения →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot"><span>AIESEC in Astana × Nomad Venture Studio · 5 декабря</span></footer>
+</div>
+
+<script src="bg.js"></script>
+<script>
+{
+// ===== CONFIG: Google Apps Script web-app URL (тот же, что в форме сдачи) =====
+const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec'};
+// ============================================================================
+const $=id=>document.getElementById(id);
+if(!CONFIG.endpoint)$('noEndpoint').style.display='block';
+
+const F=['teamName','captain','tg','members'];
+try{const s=JSON.parse(localStorage.getItem('nvs-register')||'{}');F.forEach(k=>{if(s[k])$(k).value=s[k]})}catch(e){}
+const save=()=>{try{localStorage.setItem('nvs-register',JSON.stringify(Object.fromEntries(F.map(k=>[k,$(k).value]))))}catch(e){}};
+const list=()=>$('members').value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
+const tgNorm=v=>{v=v.trim().replace(/^https?:\/\/(t\.me|telegram\.me)\//i,'').replace(/^@+/,'').replace(/\s+/g,'');return v?'@'+v:''};
+const count=()=>{const n=list().length;$('cnt').textContent=n?'Участников: '+n:''};
+F.forEach(k=>$(k).addEventListener('input',()=>{save();if(k==='members')count()}));
+count();
+
+let busy=false;
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;$('err').textContent='';
+  for(const k of F){if(!$(k).value.trim()){$(k).focus();$('err').textContent='Заполни все поля.';return}}
+  const tg=tgNorm($('tg').value);
+  if(!/^@[A-Za-z0-9_]{4,32}$/.test(tg)){$('tg').focus();$('err').textContent='Проверь Telegram капитана: нужен формат @username.';return}
+  const members=list();
+  if(!CONFIG.endpoint){$('err').textContent='Форма пока не подключена. Напиши организаторам.';return}
+  busy=true;$('send').disabled=true;$('send').textContent='Отправляем…';
+  try{
+    const payload={action:'register',teamName:$('teamName').value.trim().replace(/\s+/g,' '),captain:$('captain').value.trim().replace(/\s+/g,' '),tg,members:members.join('\n')};
+    const r=await fetch(CONFIG.endpoint,{method:'POST',body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>({ok:false,error:'Сервер не ответил'}));
+    if(!j.ok)throw new Error(j.error||'Сервер не принял данные');
+    // Подставим данные в форму сдачи решения на этом же устройстве
+    try{const s=JSON.parse(localStorage.getItem('nvs-submit')||'{}');Object.assign(s,{teamName:payload.teamName,captain:payload.captain,tg,members:members.join(', ')});localStorage.setItem('nvs-submit',JSON.stringify(s))}catch(e){}
+    $('doneTitle').textContent=j.updated?'Данные обновлены':'Команда зарегистрирована';
+    $('doneText').textContent=`«${payload.teamName}» · капитан ${payload.captain} (${tg}) · участников: ${members.length}. Это название укажите при сдаче решения.`;
+    $('f').style.display='none';$('done').style.display='block';
+  }catch(err){
+    const m=String(err.message||err).replace(/\.$/,'');
+    $('err').textContent='Не получилось зарегистрироваться: '+m+'.';
+  }finally{busy=false;$('send').disabled=false;$('send').textContent='Зарегистрировать команду →'}
+});
+$('edit').addEventListener('click',()=>{$('done').style.display='none';$('f').style.display='grid'});
+}
+</script>
+</body>
+</html>
