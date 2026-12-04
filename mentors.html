@@ -42,6 +42,9 @@ tr.cur td{background:rgba(255,255,255,.1)}
 .mrow{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
 .warn{color:var(--err);font-weight:600}
 #rule{margin-top:12px}
+.set .src{display:flex;gap:10px;align-items:center;cursor:pointer;margin-bottom:4px}
+.set .src input{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:#fff;flex:none}
+.set input:disabled,.set textarea:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:640px){.tables{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>
 </head>
@@ -74,26 +77,36 @@ tr.cur td{background:rgba(255,255,255,.1)}
       <label for="slot" style="margin-top:12px">Слот, минут (вместе с переходом)</label><input id="slot" type="number" min="8" max="30" value="15">
       <p class="mute" id="fit" style="font-size:14px"></p>
     </div>
-    <div><label for="names">Названия команд, по одному в строке</label><textarea id="names" placeholder="Команда 1&#10;Команда 2"></textarea></div>
+    <div>
+      <label class="src"><input type="checkbox" id="useReg"><span>Брать команды из регистрации</span></label>
+      <p class="mute" id="regInfo" style="font-size:14px;margin:4px 0 14px"></p>
+      <label for="names">Названия команд, по одному в строке</label><textarea id="names" placeholder="Команда 1&#10;Команда 2"></textarea>
+    </div>
     <div id="mentors"><label>Менторы за столами</label></div>
   </div>
 </div>
 <script src="bg.js"></script>
 <script>
 {
+// ===== CONFIG: адрес скрипта (тот же, что в регистрации и форме сдачи) =====
+const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec'};
+// ===========================================================================
 const TR={K:'Креатив',P:'Продукт',L:'Платежи'};
 const TABLES=[['К1','K'],['П1','P'],['Пл1','L'],['К2','K'],['П2','P'],['Пл2','L']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={n:12,start:'15:00',win:120,slot:15,names:'',m:['','','','','','']};
+let S={n:12,start:'15:00',win:120,slot:15,names:'',m:['','','','','',''],reg:true};
+let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
 try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
 $('mentors').insertAdjacentHTML('beforeend',TABLES.map((t,i)=>`<div class="mrow"><span><span class="dot" style="background:var(--t${t[1]})"></span>${t[0]}</span><input id="m${i}" placeholder="${TR[t[1]]}: имя ментора"></div>`).join(''));
 const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-function teamName(i){const l=S.names.split('\n').map(x=>x.trim()).filter(Boolean);return l[i]||('Команда '+(i+1))}
+const useReg=()=>!!S.reg&&RT.length>0;
+const nT=()=>useReg()?Math.min(18,RT.length):(+S.n||1);
+function teamName(i){const l=useReg()?RT:S.names.split('\n').map(x=>x.trim()).filter(Boolean);return l[i]||('Команда '+(i+1))}
 function build(){
-  const n=Math.max(1,Math.min(18,+S.n||1)),waves=Math.ceil(n/6),slot=+S.slot||15,st=toMin(S.start||'15:00');
+  const n=Math.max(1,Math.min(18,nT())),waves=Math.ceil(n/6),slot=+S.slot||15,st=toMin(S.start||'15:00');
   const slots=[];// slots[s] = array of 6 team indexes or -1
   for(let w=0;w<waves;w++){
     const members=[];for(let k=0;k<6;k++){const t=w*6+k;members.push(t<n?t:-1)}
@@ -143,9 +156,29 @@ $('cpChat').addEventListener('click',async e=>{const b=e.currentTarget;try{await
 const bind=(id,k)=>{const el=$(id);el.value=S[k];el.addEventListener('input',()=>{S[k]=el.value;save();render()})};
 bind('nTeams','n');bind('start','start');bind('win','win');bind('slot','slot');bind('names','names');
 TABLES.forEach((_,i)=>{const el=$('m'+i);el.value=S.m[i]||'';el.addEventListener('input',()=>{S.m[i]=el.value;save();render()})});
-const auto=()=>{const n=+S.n||1,w=Math.ceil(n/6),cap=Math.floor((+S.win||120)/(3*w));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
+const auto=()=>{const n=nT(),w=Math.ceil(n/6),cap=Math.floor((+S.win||120)/(3*w));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
 $('nTeams').addEventListener('change',()=>{auto();render()});
-render();const timer=setInterval(tick,1000);
+const word=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'команда':a>=2&&a<=4&&(b<12||b>14)?'команды':'команд'};
+function regUI(){
+  const on=useReg();$('useReg').checked=!!S.reg;$('names').disabled=on;$('nTeams').disabled=on;
+  $('names').value=on?RT.join('\n'):S.names;$('nTeams').value=on?Math.min(18,RT.length):S.n;
+  const t=regAt?regAt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
+  $('regInfo').innerHTML=!S.reg?'Названия вводятся вручную.'
+    :!RT.length?(regErr?'Не удалось загрузить регистрацию, пока используются названия ниже.':'В регистрации пока нет команд, можно ввести названия вручную.')
+    :`Из регистрации: ${RT.length} ${word(RT.length)} · обновлено ${t}${regErr?' (последняя попытка не удалась)':''}`+(RT.length>18?`<br><span class="warn">В ротацию помещается 18 команд, взяты первые 18 по времени регистрации.</span>`:'');
+}
+async function loadReg(){
+  if(!CONFIG.endpoint)return;
+  try{
+    const j=await fetch(CONFIG.endpoint+'?action=teams',{cache:'no-store'}).then(r=>r.json());
+    if(!j.ok||!Array.isArray(j.teams))throw new Error(j.error||'bad');
+    const changed=j.teams.join('\n')!==RT.join('\n');RT=j.teams.map(String);regAt=new Date();regErr=false;
+    if(changed){auto();render()}
+  }catch(e){regErr=true}
+  regUI();
+}
+$('useReg').addEventListener('change',e=>{S.reg=e.target.checked;save();auto();regUI();render()});
+render();regUI();loadReg();const timer=setInterval(tick,1000),regTimer=setInterval(loadReg,60000);
 }
 </script>
 </body>
