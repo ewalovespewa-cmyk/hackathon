@@ -97,6 +97,8 @@ a.btn{text-decoration:none}
       <label class="src"><input type="checkbox" id="useReg"><span>Брать команды из регистрации</span></label>
       <p class="mute" id="regInfo" style="font-size:14px;margin:4px 0 14px"></p>
       <label for="names">Названия команд, по одному в строке</label><textarea id="names" placeholder="Команда 1&#10;Команда 2"></textarea>
+      <label for="late" style="margin-top:12px">Начинать не раньше <i class="mute" style="font-style:normal;font-weight:400">— название — время, по одной в строке</i></label><textarea class="mt" id="late" placeholder="Название команды — 16:00"></textarea>
+      <p class="mute" id="lateInfo" style="font-size:14px;margin:6px 0 0"></p>
     </div>
     <div id="mentors">
       <label>Менторы, по одному в строке</label>
@@ -115,9 +117,11 @@ const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTej
 const TR={K:'Маркетинг',P:'Продукт',L:'Платежи'},TK=['K','P','L'];
 // Менторы по трекам: у каждого своё место, команды делятся между ними поровну
 const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат\nАружан Осипова',P:'Ислам Шынтемиров\nАлибек Айтжан\nАружан Ендыбаева\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
+// Команды, которым нужно начинать не раньше указанного времени: страница меняет их местами с командой, которая стартует позже
+const LATE='Huss Huss Huss — 16:00';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={n:12,start:'15:00',win:120,slot:15,names:'',mt:Object.assign({},MT),reg:true};
+let S={n:12,start:'15:00',win:120,slot:15,names:'',mt:Object.assign({},MT),late:LATE,reg:true};
 let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
 try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
 if(!S.mt||typeof S.mt!=='object')S.mt=Object.assign({},MT);
@@ -128,6 +132,7 @@ if(S.start==='15:30'&&!S.st1500){S.start='15:00';S.st1500=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const norm=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
 const short=n=>{const p=n.split(/\s+/);return p.length>1?p[0]+' '+p[1][0]+'.':p[0]};
 const useReg=()=>!!S.reg&&RT.length>0;
 const nT=()=>Math.max(1,useReg()?RT.length:(+S.n||1));
@@ -137,13 +142,22 @@ function build(){
   const n=nT(),slot=+S.slot||15,st=toMin(S.start||'15:00'),M={};TK.forEach(k=>M[k]=lines(S.mt[k]));
   const ok=TK.every(k=>M[k].length>0),ns=ok?Math.max(3,...TK.map(k=>Math.ceil(n/M[k].length))):3;
   const grid=Array.from({length:ns},()=>({K:[],P:[],L:[]})),load={};TK.forEach(k=>load[k]=M[k].map(()=>0));
+  // order[p] — какая команда стоит на месте p; место определяет слоты: p, p+1, p+2 по кругу
+  const order=Array.from({length:n},(_,i)=>i),first=p=>Math.min(p%ns,(p+1)%ns,(p+2)%ns),req={},notes=[];
+  lines(S.late).forEach(l=>{const m=l.match(/^(.*?)[\s—–-]*(\d{1,2}):(\d{2})\s*$/);if(!m)return;const nm=norm(m[1]),mins=+m[2]*60+ +m[3];let hit=false;
+    for(let t=0;t<n;t++)if(norm(teamName(t))===nm){req[t]=Math.max(0,Math.ceil((mins-st)/slot));hit=true}
+    if(!hit&&nm)notes.push(`Команды «${m[1].trim()}» нет в списке.`)});
+  Object.keys(req).map(Number).forEach(t=>{const p=order.indexOf(t),need=req[t];if(first(p)>=need)return;let q=-1;
+    for(let x=0;x<n;x++){const u=order[x];if(x===p||first(x)<need||(u in req&&first(p)<req[u]))continue;if(q<0||first(x)<first(q))q=x}
+    if(q<0){notes.push(`«${teamName(t)}» не получается поставить не раньше ${fmt(st+need*slot)}.`);return}
+    order[p]=order[q];order[q]=t;notes.push(`«${teamName(t)}» поменялась местами с «${teamName(order[p])}».`)});
   if(ok)for(let s=0;s<ns;s++)TK.forEach((k,o)=>{
-    const ts=[];for(let t=0;t<n;t++)if((t+o)%ns===s)ts.push(t);
+    const ts=[];for(let p=0;p<n;p++)if((p+o)%ns===s)ts.push(order[p]);
     const free=M[k].map((_,j)=>j).sort((a,b)=>load[k][a]-load[k][b]||a-b);
     ts.forEach((t,i)=>{const j=free[i];load[k][j]++;grid[s][k].push({t,j})});
   });
   const tight=ok?TK.reduce((a,k)=>Math.ceil(n/M[k].length)>Math.ceil(n/M[a].length)?k:a,'K'):'K';
-  return {n,slot,st,ns,grid,M,load,ok,tight,end:st+ns*slot};
+  return {n,slot,st,ns,grid,M,load,ok,tight,notes,end:st+ns*slot};
 }
 let P;
 const route=t=>{const out=[];P.grid.forEach((g,s)=>TK.forEach(k=>g[k].forEach(e=>{if(e.t===t)out.push({s,k,j:e.j})})));return out};
@@ -157,6 +171,7 @@ function render(){
     $('fit').innerHTML=(need>win?`<span class="warn">Не помещается: нужно ${need} мин при окне ${win}. Уменьшите слот до ${Math.floor(win/P.ns)} мин или добавьте менторов в трек «${TR[P.tight]}».</span>`:`${P.ns} ${sword(P.ns)}: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`)+`<br>Больше всего команд на одного ментора: маркетинг ${mx('K')}, продукт ${mx('P')}, платежи ${mx('L')}.`}
   $('grid').innerHTML=`<thead><tr><th>Слот</th>${TK.map(k=>`<th><span class="dot" style="background:var(--t${k})"></span>${TR[k]} <span class="mute">· ${P.M[k].length} ${mword(P.M[k].length)}</span></th>`).join('')}</tr></thead><tbody>`+
     P.grid.map((g,s)=>`<tr data-s="${s}"><td class="time">${fmt(P.st+s*P.slot)}–${fmt(P.st+(s+1)*P.slot)}</td>${TK.map(k=>`<td>${g[k].length?g[k].map(e=>`<div>${esc(teamName(e.t))} <span class="mute">→ ${esc(P.M[k][e.j])}</span></div>`).join(''):'<span class="mute">—</span>'}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  $('lateInfo').textContent=P.notes.join(' ');
   $('rule').textContent=`Консультация ${P.slot-3} мин + 3 мин на переход. У каждого ментора своё место; команда проходит три трека подряд, по одному ментору в каждом, команды делятся между менторами поровну.`;
   $('teams').innerHTML=Array.from({length:P.n},(_,t)=>`<div class="team panel"><b>${esc(teamName(t))}</b>${route(t).map(r=>`<div><span class="dot" style="background:var(--t${r.k})"></span>${fmt(P.st+r.s*P.slot)} · ${TR[r.k]} · ${esc(P.M[r.k][r.j])}</div>`).join('')}</div>`).join('');
   tick();
@@ -189,7 +204,7 @@ function chatText(){
 $('cpChat').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(chatText());b.textContent='Скопировано'}catch(err){b.textContent='Не удалось скопировать'}setTimeout(()=>b.textContent='Скопировать график для чата',1800)});
 const auto=()=>{const b=build();if(!b.ok)return;const cap=Math.max(8,Math.floor((+S.win||120)/b.ns));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
 const bind=(id,k)=>{const el=$(id);el.value=S[k];el.addEventListener('input',()=>{S[k]=el.value;save();render()})};
-bind('nTeams','n');bind('start','start');bind('win','win');bind('slot','slot');bind('names','names');
+bind('nTeams','n');bind('start','start');bind('win','win');bind('slot','slot');bind('names','names');bind('late','late');
 TK.forEach(k=>{const el=$('mt'+k);el.value=S.mt[k];el.addEventListener('input',()=>{S.mt[k]=el.value;save();auto();render()})});
 $('nTeams').addEventListener('change',()=>{auto();render()});
 function regUI(){
