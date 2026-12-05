@@ -86,7 +86,7 @@ a.btn{text-decoration:none}
   <div class="set panel">
     <div>
       <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="18" value="12">
-      <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:00">
+      <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:30">
       <label for="win" style="margin-top:12px">Окно, минут</label><input id="win" type="number" min="30" max="180" value="120">
       <label for="slot" style="margin-top:12px">Слот, минут (вместе с переходом)</label><input id="slot" type="number" min="8" max="30" value="15">
       <p class="mute" id="fit" style="font-size:14px"></p>
@@ -109,18 +109,20 @@ const TR={K:'Креатив',P:'Продукт',L:'Платежи'};
 const TABLES=[['К1','K'],['П1','P'],['Пл1','L'],['К2','K'],['П2','P'],['Пл2','L']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={n:12,start:'15:00',win:120,slot:15,names:'',m:['','','','','',''],reg:true};
+let S={n:12,start:'15:30',win:120,slot:15,names:'',m:['','','','','',''],reg:true};
 let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
 try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
 $('mentors').insertAdjacentHTML('beforeend',TABLES.map((t,i)=>`<div class="mrow"><span><span class="dot" style="background:var(--t${t[1]})"></span>${t[0]}</span><input id="m${i}" placeholder="${TR[t[1]]}: имя ментора"></div>`).join(''));
 const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
+// Адженда сдвинулась на 30 минут: старое сохранённое начало 15:00 → 15:30 (один раз)
+if(S.start==='15:00'&&!S.shift30){S.start='15:30';S.shift30=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const useReg=()=>!!S.reg&&RT.length>0;
 const nT=()=>useReg()?Math.min(18,RT.length):(+S.n||1);
 function teamName(i){const l=useReg()?RT:S.names.split('\n').map(x=>x.trim()).filter(Boolean);return l[i]||('Команда '+(i+1))}
 function build(){
-  const n=Math.max(1,Math.min(18,nT())),waves=Math.ceil(n/6),slot=+S.slot||15,st=toMin(S.start||'15:00');
+  const n=Math.max(1,Math.min(18,nT())),waves=Math.ceil(n/6),slot=+S.slot||15,st=toMin(S.start||'15:30');
   const slots=[];// slots[s] = array of 6 team indexes or -1
   for(let w=0;w<waves;w++){
     const members=[];for(let k=0;k<6;k++){const t=w*6+k;members.push(t<n?t:-1)}
