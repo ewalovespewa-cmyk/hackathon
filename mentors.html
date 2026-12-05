@@ -90,7 +90,7 @@ a.btn{text-decoration:none}
       <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="40" value="12">
       <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:00">
       <label for="win" style="margin-top:12px">Окно, минут</label><input id="win" type="number" min="30" max="180" value="120">
-      <label for="slot" style="margin-top:12px">Слот, минут (вместе с переходом)</label><input id="slot" type="number" min="8" max="30" value="15">
+      <label for="slot" style="margin-top:12px">Сессия, минут</label><input id="slot" type="number" min="8" max="30" value="15">
       <p class="mute" id="fit" style="font-size:14px"></p>
     </div>
     <div>
@@ -116,7 +116,7 @@ const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTej
 // ===========================================================================
 const TR={K:'Маркетинг',P:'Продукт',L:'Платежи'},TK=['K','P','L'];
 // Менторы по трекам: у каждого своё место, команды делятся между ними поровну
-const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат\nАружан Осипова',P:'Ислам Шынтемиров\nАлибек Айтжан\nАружан Ендыбаева\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
+const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат',P:'Ислам Шынтемиров\nАлибек Айтжан\nАружан Ендыбаева\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
 // Команды, которым нужно начинать не раньше указанного времени: страница меняет их местами с командой, которая стартует позже
 const LATE='Huss Huss Huss — 16:00';
 const $=id=>document.getElementById(id);
@@ -131,6 +131,9 @@ const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e
 if(S.start==='15:30'&&!S.st1500){S.start='15:00';S.st1500=true;save()}
 // Старая версия сама урезала слот до 13 минут при 13–18 командах; теперь слоты 15 минут (один раз)
 if(+S.slot===13&&!S.slot15){S.slot=15;S.slot15=true;save()}
+// Финал: ровно 15 минут на сессию без переходов и финальный список менторов (один раз для всех браузеров)
+if(!S.sess15){S.slot=15;S.sess15=true;save()}
+if(!S.mtFinal){S.mt=Object.assign({},MT);S.mtFinal=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -170,11 +173,11 @@ function render(){
   P=build();const win=+S.win||120,need=P.ns*P.slot;
   if(!P.ok)$('fit').innerHTML='<span class="warn">В каждом треке нужен хотя бы один ментор.</span>';
   else{const mx=k=>Math.max(...P.load[k]);
-    $('fit').innerHTML=(need>win?`<span class="warn">Не помещается: нужно ${need} мин при окне ${win}. Уменьшите слот до ${Math.floor(win/P.ns)} мин или добавьте менторов в трек «${TR[P.tight]}».</span>`:`${P.ns} ${sword(P.ns)}: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`)+`<br>Больше всего команд на одного ментора: маркетинг ${mx('K')}, продукт ${mx('P')}, платежи ${mx('L')}.`}
+    $('fit').innerHTML=(need>win?`<span class="warn">Не помещается в окно ${win} мин: менторки идут до ${fmt(P.end)}. Чтобы закончить раньше, добавьте менторов в трек «${TR[P.tight]}».</span>`:`${P.ns} ${sword(P.ns)}: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`)+`<br>Больше всего команд на одного ментора: маркетинг ${mx('K')}, продукт ${mx('P')}, платежи ${mx('L')}.`}
   $('grid').innerHTML=`<thead><tr><th>Слот</th>${TK.map(k=>`<th><span class="dot" style="background:var(--t${k})"></span>${TR[k]} <span class="mute">· ${P.M[k].length} ${mword(P.M[k].length)}</span></th>`).join('')}</tr></thead><tbody>`+
     P.grid.map((g,s)=>`<tr data-s="${s}"><td class="time">${fmt(P.st+s*P.slot)}–${fmt(P.st+(s+1)*P.slot)}</td>${TK.map(k=>`<td>${g[k].length?g[k].map(e=>`<div>${esc(teamName(e.t))} <span class="mute">→ ${esc(P.M[k][e.j])}</span></div>`).join(''):'<span class="mute">—</span>'}</td>`).join('')}</tr>`).join('')+'</tbody>';
   $('lateInfo').textContent=P.notes.join(' ');
-  $('rule').textContent=`Консультация ${P.slot-3} мин + 3 мин на переход. У каждого ментора своё место; команда проходит три трека подряд, по одному ментору в каждом, команды делятся между менторами поровну.`;
+  $('rule').textContent=`Сессия ${P.slot} мин, переходы не закладываем. У каждого ментора своё место; команда проходит три трека подряд, по одному ментору в каждом, команды делятся между менторами поровну.`;
   $('teams').innerHTML=Array.from({length:P.n},(_,t)=>`<div class="team panel"><b>${esc(teamName(t))}</b>${route(t).map(r=>`<div><span class="dot" style="background:var(--t${r.k})"></span>${fmt(P.st+r.s*P.slot)} · ${TR[r.k]} · ${esc(P.M[r.k][r.j])}</div>`).join('')}</div>`).join('');
   tick();
 }
@@ -199,12 +202,13 @@ function tick(){
   else c.style.display='none';
 }
 function chatText(){
-  const L=[`Менторские сессии — кабинет C3, 2 этаж`,`Каждая команда проходит 3 трека: маркетинг, продукт, платежи. Слот ${P.slot} мин.`,''];
+  const L=[`Менторские сессии — кабинет C3, 2 этаж`,`Каждая команда проходит 3 трека: маркетинг, продукт, платежи. Сессия ${P.slot} мин.`,''];
   for(let t=0;t<P.n;t++)L.push(`${teamName(t)}: ${route(t).map(r=>`${fmt(P.st+r.s*P.slot)} ${P.M[r.k][r.j]} (${TR[r.k].toLowerCase()})`).join(' → ')}`);
   L.push('','Возьмите ноутбук с черновиком и по 1–2 вопроса на каждый трек. За вами зайдёт OC за 5 минут до старта.');return L.join('\n');
 }
 $('cpChat').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(chatText());b.textContent='Скопировано'}catch(err){b.textContent='Не удалось скопировать'}setTimeout(()=>b.textContent='Скопировать график для чата',1800)});
-const auto=()=>{const b=build();if(!b.ok)return;const cap=Math.max(8,Math.floor((+S.win||120)/b.ns));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
+// Длина сессии фиксированная (15 минут): страница её не урезает, при нехватке окна только предупреждает
+const auto=()=>{};
 const bind=(id,k)=>{const el=$(id);el.value=S[k];el.addEventListener('input',()=>{S[k]=el.value;save();render()})};
 bind('nTeams','n');bind('start','start');bind('win','win');bind('slot','slot');bind('names','names');bind('late','late');
 TK.forEach(k=>{const el=$('mt'+k);el.value=S.mt[k];el.addEventListener('input',()=>{S.mt[k]=el.value;save();auto();render()})});
@@ -249,7 +253,7 @@ async function makeShot(){
   let y=pad+26,x=pad;c.font=font(600,26);c.fillStyle='#fff';c.fillText('AIESEC ×',x,y);x+=c.measureText('AIESEC × ').width;
   [['N','#F2B01E'],['V','#FF6FA7'],['S','#A9C1FF']].forEach(([ch,col])=>{c.fillStyle=col;c.fillText(ch,x,y);x+=c.measureText(ch).width});
   c.font=font(700,76);c.fillStyle='#fff';c.fillText('Менторские сессии',pad,y+100);
-  c.font=font(500,30);c.fillStyle=mute;c.fillText('Кабинет C3, 2 этаж · '+fmt(P.st)+'–'+fmt(P.end)+' · слот '+P.slot+' мин',pad,y+152);
+  c.font=font(500,30);c.fillStyle=mute;c.fillText('Кабинет C3, 2 этаж · '+fmt(P.st)+'–'+fmt(P.end)+' · сессия '+P.slot+' мин',pad,y+152);
   x=pad;c.font=font(500,24);
   TK.forEach(k=>{const t=TR[k];c.fillStyle=COL[k];c.beginPath();c.arc(x+8,y+202,8,0,7);c.fill();c.fillStyle='#fff';c.fillText(t,x+26,y+210);x+=c.measureText(t).width+64});
   // группы по времени старта
