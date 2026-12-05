@@ -129,6 +129,8 @@ TK.forEach(k=>{if(typeof S.mt[k]!=='string')S.mt[k]=MT[k]});
 const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
 // Менторки начинаются в 15:00: сохранённое раньше начало 15:30 → 15:00 (один раз)
 if(S.start==='15:30'&&!S.st1500){S.start='15:00';S.st1500=true;save()}
+// Старая версия сама урезала слот до 13 минут при 13–18 командах; теперь слоты 15 минут (один раз)
+if(+S.slot===13&&!S.slot15){S.slot=15;S.slot15=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
