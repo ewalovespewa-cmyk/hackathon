@@ -89,7 +89,7 @@ a.btn{text-decoration:none}
   <div class="set panel" id="setP" hidden>
     <div>
       <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="40" value="12">
-      <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:00">
+      <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:15">
       <label for="win" style="margin-top:12px">Окно, минут</label><input id="win" type="number" min="30" max="180" value="120">
       <label for="slot" style="margin-top:12px">Сессия, минут</label><input id="slot" type="number" min="8" max="30" value="15">
       <p class="mute" id="fit" style="font-size:14px"></p>
@@ -122,7 +122,7 @@ const MT={K:'Дильназ Шынтемирова\nНурмухамед Абс�
 const LATE='Huss Huss Huss — 16:00';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={n:12,start:'15:00',win:120,slot:15,names:'',mt:Object.assign({},MT),late:LATE,reg:true};
+let S={n:12,start:'15:15',win:120,slot:15,names:'',mt:Object.assign({},MT),late:LATE,reg:true};
 let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
 // Настройки открываются только по ссылке оргкоманды (?key=…); у остальных расписание по умолчанию из кода, без сохранённых правок
 const ADMIN='170e425c12dfef40743a95d19549e4da38bf320616cf8601d8b2b29f516ca021';let admin=false;try{admin=localStorage.getItem('nvs-admin')===ADMIN}catch(e){}
@@ -134,6 +134,8 @@ TK.forEach(k=>{if(typeof S.mt[k]!=='string')S.mt[k]=MT[k]});
 const save=()=>{if(!admin)return;try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
 // Менторки начинаются в 15:00: сохранённое раньше начало 15:30 → 15:00 (один раз)
 if(S.start==='15:30'&&!S.st1500){S.start='15:00';S.st1500=true;save()}
+// Менторки сдвинулись на 15:15 (один раз для сохранённых настроек оргкоманды)
+if(S.start==='15:00'&&!S.st1515){S.start='15:15';S.st1515=true;save()}
 // Старая версия сама урезала слот до 13 минут при 13–18 командах; теперь слоты 15 минут (один раз)
 if(+S.slot===13&&!S.slot15){S.slot=15;S.slot15=true;save()}
 // Финал: ровно 15 минут на сессию без переходов и финальный список менторов (один раз для всех браузеров)
@@ -149,7 +151,7 @@ const nT=()=>Math.max(1,useReg()?RT.length:(+S.n||1));
 function teamName(i){const l=useReg()?RT:lines(S.names);return l[i]||('Команда '+(i+1))}
 // Слотов столько, чтобы самый маленький трек успел принять всех; команда идёт по трекам подряд
 function build(){
-  const n=nT(),slot=+S.slot||15,st=toMin(S.start||'15:00'),M={};TK.forEach(k=>M[k]=lines(S.mt[k]));
+  const n=nT(),slot=+S.slot||15,st=toMin(S.start||'15:15'),M={};TK.forEach(k=>M[k]=lines(S.mt[k]));
   const ok=TK.every(k=>M[k].length>0),ns=ok?Math.max(3,...TK.map(k=>Math.ceil(n/M[k].length))):3;
   const grid=Array.from({length:ns},()=>({K:[],P:[],L:[]})),load={};TK.forEach(k=>load[k]=M[k].map(()=>0));
   // order[p] — какая команда стоит на месте p; место определяет слоты: p, p+1, p+2 по кругу
