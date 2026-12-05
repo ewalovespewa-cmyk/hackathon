@@ -48,6 +48,7 @@ tr.cur td{background:rgba(255,255,255,.1)}
 .set .src{display:flex;gap:10px;align-items:center;cursor:pointer;margin-bottom:4px}
 .set .src input{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:#fff;flex:none}
 .set input:disabled,.set textarea:disabled{opacity:.6;cursor:not-allowed}
+[hidden]{display:none!important}
 .acts{display:flex;flex-wrap:wrap;gap:10px}
 a.btn{text-decoration:none}
 .shot{margin-top:24px;padding:clamp(18px,3vw,28px)}
@@ -84,8 +85,8 @@ a.btn{text-decoration:none}
   <h2>Маршрут каждой команды</h2>
   <div class="teams" id="teams"></div>
 
-  <h2>Настройки</h2>
-  <div class="set panel">
+  <h2 id="setH" hidden>Настройки <span class="mute" style="font-size:14px;font-weight:400">· видно только оргкоманде · <a href="#" id="lock" style="color:inherit">закрыть</a></span></h2>
+  <div class="set panel" id="setP" hidden>
     <div>
       <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="40" value="12">
       <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:00">
@@ -123,10 +124,14 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={n:12,start:'15:00',win:120,slot:15,names:'',mt:Object.assign({},MT),late:LATE,reg:true};
 let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
-try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
+// Настройки открываются только по ссылке оргкоманды (?key=…); у остальных расписание по умолчанию из кода, без сохранённых правок
+const ADMIN='170e425c12dfef40743a95d19549e4da38bf320616cf8601d8b2b29f516ca021';let admin=false;try{admin=localStorage.getItem('nvs-admin')===ADMIN}catch(e){}
+const key=new URLSearchParams(location.search).get('key');
+if(key&&window.crypto&&crypto.subtle)crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)).then(b=>{const h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');if(h===ADMIN)try{localStorage.setItem('nvs-admin',h)}catch(e){}location.replace(location.pathname)});
+if(admin)try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
 if(!S.mt||typeof S.mt!=='object')S.mt=Object.assign({},MT);
 TK.forEach(k=>{if(typeof S.mt[k]!=='string')S.mt[k]=MT[k]});
-const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
+const save=()=>{if(!admin)return;try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
 // Менторки начинаются в 15:00: сохранённое раньше начало 15:30 → 15:00 (один раз)
 if(S.start==='15:30'&&!S.st1500){S.start='15:00';S.st1500=true;save()}
 // Старая версия сама урезала слот до 13 минут при 13–18 командах; теперь слоты 15 минут (один раз)
@@ -290,6 +295,7 @@ $('mkImg').addEventListener('click',async e=>{
   finally{b.disabled=false;b.textContent='Картинка для канала'}
 });
 $('shotCopy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.write([new ClipboardItem({'image/png':shotBlob})]);b.textContent='Скопировано'}catch(err){b.textContent='Не вышло — скачайте PNG'}setTimeout(()=>b.textContent='Скопировать',1800)});
+if(admin){$('setH').hidden=false;$('setP').hidden=false;$('lock').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('nvs-admin')}catch(_){}location.reload()})}
 render();regUI();loadReg();const timer=setInterval(tick,1000),regTimer=setInterval(loadReg,60000);
 }
 </script>
