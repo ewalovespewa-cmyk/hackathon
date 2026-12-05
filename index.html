@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Сдача решения · AIESEC × NVS</title>
-<meta name="description" content="Сдача решения кейса хакатона AIESEC × NVS: один PDF до 18:30.">
+<meta name="description" content="Сдача решения кейса хакатона AIESEC × NVS: один PDF до 18:00.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -52,15 +52,15 @@ option{background:#0b1033}
 
   <main class="hero">
     <section class="left">
-      <span class="pill"><span class="dot" id="stDot"></span><span id="stText">Приём открыт до 18:30</span></span>
+      <span class="pill"><span class="dot" id="stDot"></span><span id="stText">Приём открыт до 18:00</span></span>
       <h1 style="margin-top:18px">Сдай решение<br>для <span class="g"><span class="N">N</span><span class="V">V</span><span class="S">S</span></span>.</h1>
-      <p class="lead">Один PDF — презентация на 5-минутный питч. Жюри начинает смотреть работы ровно в 18:30, ТОП-5 объявим в 19:30.</p>
+      <p class="lead">Один PDF — презентация на 5-минутный питч. Жюри начинает смотреть работы ровно в 18:00, ТОП-5 объявим в 19:00.</p>
       <div class="pill">До дедлайна <span class="count" id="count">—</span></div>
       <ul class="rules">
         <li><b>Формат</b>один PDF до 20 МБ</li>
         <li><b>Сдаёт</b>капитан, один раз за команду</li>
         <li><b>Кейс</b>креатив, продукт и платежи в одном файле</li>
-        <li><b>Правки</b>до 18:30 можно отправить новую версию — считаем последнюю</li>
+        <li><b>Правки</b>до 18:00 можно отправить новую версию — считаем последнюю</li>
       </ul>
       <div class="banner" id="noEndpoint">Форма ещё не подключена к Google Диску: организатору нужно вставить адрес скрипта в CONFIG.</div>
     </section>
@@ -104,7 +104,7 @@ option{background:#0b1033}
 <script>
 {
 // ===== CONFIG: paste the Google Apps Script web-app URL here =====
-const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec', deadline:'2026-12-05T13:30:00Z', maxMB:20};
+const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec', deadline:'2026-12-05T13:00:00Z', maxMB:20};
 // ================================================================
 const $=id=>document.getElementById(id);
 const deadline=new Date(CONFIG.deadline).getTime();
@@ -121,7 +121,7 @@ function tick(){
   if(left>0){const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);
     $('count').textContent=(h>23?Math.floor(h/24)+' д ':'')+String(h%24).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
   else $('count').textContent='00:00:00';
-  $('stText').textContent=open?'Приём открыт до 18:30':'Приём закрыт';
+  $('stText').textContent=open?'Приём открыт до 18:00':'Приём закрыт';
   $('stDot').style.background=open?'var(--ok)':'var(--err)';
   $('send').disabled=!open||busy;
   if(!open)$('send').textContent='Приём решений закрыт';
@@ -169,7 +169,7 @@ $('f').addEventListener('submit',async e=>{
     if(!j.ok)throw new Error(j.error||'Сервер не принял файл');
     fill.style.width='100%';
     const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-    $('doneText').textContent=`Команда «${payload.teamName}», файл ${j.name||file.name}, ${t}. Новую версию можно отправить до 18:30 — засчитаем последнюю.`;
+    $('doneText').textContent=`Команда «${payload.teamName}», файл ${j.name||file.name}, ${t}. Новую версию можно отправить до 18:00 — засчитаем последнюю.`;
     $('f').style.display='none';$('done').style.display='block';
   }catch(err){
     $('err').textContent='Не получилось отправить: '+(err.message||err)+'. Попробуй ещё раз или отправь PDF организатору в Telegram.';
