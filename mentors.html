@@ -102,7 +102,7 @@ a.btn{text-decoration:none}
       <p class="mute" id="lateInfo" style="font-size:14px;margin:6px 0 0"></p>
     </div>
     <div id="mentors">
-      <label>Менторы, по одному в строке</label>
+      <label>Менторы, по одному в строке <i class="mute" style="font-style:normal;font-weight:400">— «-» вместо выбывшего: его команды перейдут к свободным менторам, остальное не сдвинется</i></label>
       <label class="trk" for="mtK"><span class="dot" style="background:var(--tK)"></span>Маркетинг</label><textarea class="mt" id="mtK"></textarea>
       <label class="trk" for="mtP"><span class="dot" style="background:var(--tP)"></span>Продукт</label><textarea class="mt" id="mtP"></textarea>
       <label class="trk" for="mtL"><span class="dot" style="background:var(--tL)"></span>Платежи</label><textarea class="mt" id="mtL"></textarea>
@@ -116,8 +116,9 @@ a.btn{text-decoration:none}
 const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec'};
 // ===========================================================================
 const TR={K:'Маркетинг',P:'Продукт',L:'Платежи'},TK=['K','P','L'];
-// Менторы по трекам: у каждого своё место, команды делятся между ними поровну
-const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат',P:'Ислам Шынтемиров\nАлибек Айтжан\nАружан Ендыбаева\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
+// Менторы по трекам: у каждого своё место, команды делятся между ними поровну.
+// «-» — место выбывшего ментора: расписание остальных не сдвигается, его команды уходят к свободным в тот же слот менторам
+const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат',P:'Ислам Шынтемиров\nАлибек Айтжан\n-\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
 // Команды, которым нужно начинать не раньше указанного времени: страница меняет их местами с командой, которая стартует позже
 const LATE='Huss Huss Huss — 16:00';
 const $=id=>document.getElementById(id);
@@ -141,6 +142,8 @@ if(+S.slot===13&&!S.slot15){S.slot=15;S.slot15=true;save()}
 // Финал: ровно 15 минут на сессию без переходов и финальный список менторов (один раз для всех браузеров)
 if(!S.sess15){S.slot=15;S.sess15=true;save()}
 if(!S.mtFinal){S.mt=Object.assign({},MT);S.mtFinal=true;save()}
+// Один ментор продукта выбыл во время менторок: его строка становится «-» (один раз для сохранённых настроек)
+if(!S.gone1){S.mt.P=String(S.mt.P||'').split('\n').map(x=>x.trim()==='Аружан Ендыбаева'?'-':x).join('\n');S.gone1=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -152,7 +155,8 @@ function teamName(i){const l=useReg()?RT:lines(S.names);return l[i]||('Кома�
 // Слотов столько, чтобы самый маленький трек успел принять всех; команда идёт по трекам подряд
 function build(){
   const n=nT(),slot=+S.slot||15,st=toMin(S.start||'15:15'),M={};TK.forEach(k=>M[k]=lines(S.mt[k]));
-  const ok=TK.every(k=>M[k].length>0),ns=ok?Math.max(3,...TK.map(k=>Math.ceil(n/M[k].length))):3;
+  const off=(k,j)=>M[k][j]==='-',A={};TK.forEach(k=>A[k]=M[k].filter((_,j)=>!off(k,j)).length);
+  const ok=TK.every(k=>A[k]>0),ns=ok?Math.max(3,...TK.map(k=>Math.ceil(n/M[k].length))):3;
   const grid=Array.from({length:ns},()=>({K:[],P:[],L:[]})),load={};TK.forEach(k=>load[k]=M[k].map(()=>0));
   // order[p] — какая команда стоит на месте p; место определяет слоты: p, p+1, p+2 по кругу
   const order=Array.from({length:n},(_,i)=>i),first=p=>Math.min(p%ns,(p+1)%ns,(p+2)%ns),req={},notes=[];
@@ -168,8 +172,13 @@ function build(){
     const free=M[k].map((_,j)=>j).sort((a,b)=>load[k][a]-load[k][b]||a-b);
     ts.forEach((t,i)=>{const j=free[i];load[k][j]++;grid[s][k].push({t,j})});
   });
-  const tight=ok?TK.reduce((a,k)=>Math.ceil(n/M[k].length)>Math.ceil(n/M[a].length)?k:a,'K'):'K';
-  return {n,slot,st,ns,grid,M,load,ok,tight,notes,end:st+ns*slot};
+  // Команды выбывших менторов — к свободному в этот слот ментору того же трека с наименьшей нагрузкой
+  if(ok)grid.forEach((g,s)=>TK.forEach(k=>g[k].forEach(e=>{if(!off(k,e.j))return;
+    const used=new Set(g[k].map(x=>x.j)),c=M[k].map((_,j)=>j).filter(j=>!off(k,j)&&!used.has(j)).sort((a,b)=>load[k][a]-load[k][b]||a-b);
+    if(!c.length){notes.push(`${fmt(st+s*slot)}: у «${teamName(e.t)}» нет свободного ментора в треке «${TR[k]}».`);return}
+    load[k][e.j]--;e.j=c[0];load[k][e.j]++})));
+  const tight=ok?TK.reduce((a,k)=>Math.ceil(n/A[k])>Math.ceil(n/A[a])?k:a,'K'):'K';
+  return {n,slot,st,ns,grid,M,A,load,ok,tight,notes,end:st+ns*slot};
 }
 let P;
 const route=t=>{const out=[];P.grid.forEach((g,s)=>TK.forEach(k=>g[k].forEach(e=>{if(e.t===t)out.push({s,k,j:e.j})})));return out};
@@ -179,9 +188,9 @@ const mword=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'ментор':a>=2&&a
 function render(){
   P=build();const win=+S.win||120,need=P.ns*P.slot;
   if(!P.ok)$('fit').innerHTML='<span class="warn">В каждом треке нужен хотя бы один ментор.</span>';
-  else{const mx=k=>Math.max(...P.load[k]);
+  else{const mx=k=>Math.max(...P.load[k].filter((_,j)=>P.M[k][j]!=='-'));
     $('fit').innerHTML=(need>win?`<span class="warn">Не помещается в окно ${win} мин: менторки идут до ${fmt(P.end)}. Чтобы закончить раньше, добавьте менторов в трек «${TR[P.tight]}».</span>`:`${P.ns} ${sword(P.ns)}: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`)+`<br>Больше всего команд на одного ментора: маркетинг ${mx('K')}, продукт ${mx('P')}, платежи ${mx('L')}.`}
-  $('grid').innerHTML=`<thead><tr><th>Слот</th>${TK.map(k=>`<th><span class="dot" style="background:var(--t${k})"></span>${TR[k]} <span class="mute">· ${P.M[k].length} ${mword(P.M[k].length)}</span></th>`).join('')}</tr></thead><tbody>`+
+  $('grid').innerHTML=`<thead><tr><th>Слот</th>${TK.map(k=>`<th><span class="dot" style="background:var(--t${k})"></span>${TR[k]} <span class="mute">· ${P.A[k]} ${mword(P.A[k])}</span></th>`).join('')}</tr></thead><tbody>`+
     P.grid.map((g,s)=>`<tr data-s="${s}"><td class="time">${fmt(P.st+s*P.slot)}–${fmt(P.st+(s+1)*P.slot)}</td>${TK.map(k=>`<td>${g[k].length?g[k].map(e=>`<div>${esc(teamName(e.t))} <span class="mute">→ ${esc(P.M[k][e.j])}</span></div>`).join(''):'<span class="mute">—</span>'}</td>`).join('')}</tr>`).join('')+'</tbody>';
   $('lateInfo').textContent=P.notes.join(' ');
   $('rule').textContent=`Сессия ${P.slot} мин, переходы не закладываем. У каждого ментора своё место; команда проходит три трека подряд, по одному ментору в каждом, команды делятся между менторами поровну.`;
@@ -200,7 +209,7 @@ function tick(){
   $('cLabel').textContent=cur>=0?'До перехода':'До старта';
   const sec=Math.max(0,Math.round(left*60));$('bCount').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
   const g=P.grid[show],nx=P.grid[show+1];
-  $('bTables').innerHTML=TK.map(k=>P.M[k].map((m,j)=>{const a=g[k].find(e=>e.j===j),b=nx&&nx[k].find(e=>e.j===j);return `<div class="tb" style="--c:var(--t${k})"><div class="n">${TR[k]} · ${esc(m)}</div><div class="t">${a?esc(teamName(a.t)):'Свободно'}</div><div class="x">Дальше: ${nx?(b?esc(teamName(b.t)):'свободно'):'конец'}</div></div>`}).join('')).join('');
+  $('bTables').innerHTML=TK.map(k=>P.M[k].map((m,j)=>{if(m==='-')return '';const a=g[k].find(e=>e.j===j),b=nx&&nx[k].find(e=>e.j===j);return `<div class="tb" style="--c:var(--t${k})"><div class="n">${TR[k]} · ${esc(m)}</div><div class="t">${a?esc(teamName(a.t)):'Свободно'}</div><div class="x">Дальше: ${nx?(b?esc(teamName(b.t)):'свободно'):'конец'}</div></div>`}).join('')).join('');
   // Проводник: за 10 минут до слота — кого привести (у кого сессия начинается, а в прошлом слоте её не было)
   const u=cur>=0?cur+1:0,tu=P.st+u*P.slot,c=$('bCall');
   const at=x=>x>=0&&x<P.ns?new Set(TK.flatMap(k=>P.grid[x][k].map(e=>e.t))):new Set();
