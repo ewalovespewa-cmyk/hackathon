@@ -15,7 +15,7 @@
 .bhead{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
 .now{font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:-.02em}
 .count{font-size:clamp(44px,7vw,76px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
-.tables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .tb{border-radius:18px;padding:16px 18px;background:rgba(5,10,34,.35);border:1px solid var(--line);border-top:3px solid var(--c)}
 .tb .n{font-size:13px;color:var(--mute);font-weight:500}
 .tb .t{font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:6px 0}
@@ -27,6 +27,8 @@ th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;whit
 tr:last-child td{border-bottom:0}
 th{font-size:13px;color:var(--mute);font-weight:500}
 th .mute{font-weight:400}
+td{vertical-align:top}
+td div{margin:2px 0}
 td.time{font-weight:600;font-variant-numeric:tabular-nums}
 tr.cur td{background:rgba(255,255,255,.1)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
@@ -39,7 +41,8 @@ tr.cur td{background:rgba(255,255,255,.1)}
 .set label{display:block;font-size:14px;font-weight:500;margin-bottom:7px}
 .set input,.set textarea{width:100%;min-height:48px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(5,10,34,.45)}
 .set textarea{min-height:170px;resize:vertical}
-.mrow{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
+.set .trk{display:flex;align-items:center;margin:12px 0 6px}
+.set textarea.mt{min-height:110px}
 .warn{color:var(--err);font-weight:600}
 #rule{margin-top:12px}
 .set .src{display:flex;gap:10px;align-items:center;cursor:pointer;margin-bottom:4px}
@@ -51,7 +54,6 @@ a.btn{text-decoration:none}
 .shotHead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:16px}
 .shotHead h2{margin:0}
 .shot img{display:block;width:100%;max-width:540px;margin:0 auto;border-radius:16px;border:1px solid var(--line)}
-@media(max-width:640px){.tables{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -85,7 +87,7 @@ a.btn{text-decoration:none}
   <h2>Настройки</h2>
   <div class="set panel">
     <div>
-      <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="18" value="12">
+      <label for="nTeams">Сколько команд</label><input id="nTeams" type="number" min="1" max="40" value="12">
       <label for="start" style="margin-top:12px">Начало</label><input id="start" type="time" value="15:30">
       <label for="win" style="margin-top:12px">Окно, минут</label><input id="win" type="number" min="30" max="180" value="120">
       <label for="slot" style="margin-top:12px">Слот, минут (вместе с переходом)</label><input id="slot" type="number" min="8" max="30" value="15">
@@ -96,7 +98,12 @@ a.btn{text-decoration:none}
       <p class="mute" id="regInfo" style="font-size:14px;margin:4px 0 14px"></p>
       <label for="names">Названия команд, по одному в строке</label><textarea id="names" placeholder="Команда 1&#10;Команда 2"></textarea>
     </div>
-    <div id="mentors"><label>Менторы за столами</label></div>
+    <div id="mentors">
+      <label>Менторы, по одному в строке</label>
+      <label class="trk" for="mtK"><span class="dot" style="background:var(--tK)"></span>Маркетинг</label><textarea class="mt" id="mtK"></textarea>
+      <label class="trk" for="mtP"><span class="dot" style="background:var(--tP)"></span>Продукт</label><textarea class="mt" id="mtP"></textarea>
+      <label class="trk" for="mtL"><span class="dot" style="background:var(--tL)"></span>Платежи</label><textarea class="mt" id="mtL"></textarea>
+    </div>
   </div>
 </div>
 <script src="bg.js"></script>
@@ -105,86 +112,93 @@ a.btn{text-decoration:none}
 // ===== CONFIG: адрес скрипта (тот же, что в регистрации и форме сдачи) =====
 const CONFIG={endpoint:'https://script.google.com/macros/s/AKfycbySQsWC4H1ZaMTejVuiFLCZHflUdyrcE5zTAy5hMg660wvhudxo2PBp9rJYdn5QUe57SA/exec'};
 // ===========================================================================
-const TR={K:'Маркетинг',P:'Продукт',L:'Платежи'};
-const TABLES=[['М1','K'],['П1','P'],['Пл1','L'],['М2','K'],['П2','P'],['Пл2','L']];
-// Менторы за столами (в порядке TABLES: М1, П1, Пл1, М2, П2, Пл2)
-const MENTORS=["Дильназ Шынтемирова, Нурмухамед Абсаттаров, Амир Айденов", "Ислам Шынтемиров, Алибек Айтжан", "Мирас Нуркин", "Алтынай Бимурат, Аружан Осипова", "Аружан Ендыбаева, Дидар Тулепбергенов", "Амандык Шагдаров"];
+const TR={K:'Маркетинг',P:'Продукт',L:'Платежи'},TK=['K','P','L'];
+// Менторы по трекам: у каждого своё место, команды делятся между ними поровну
+const MT={K:'Дильназ Шынтемирова\nНурмухамед Абсаттаров\nАмир Айденов\nАлтынай Бимурат\nАружан Осипова',P:'Ислам Шынтемиров\nАлибек Айтжан\nАружан Ендыбаева\nДидар Тулепбергенов',L:'Мирас Нуркин\nАмандык Шагдаров'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={n:12,start:'15:30',win:120,slot:15,names:'',m:MENTORS.slice(),reg:true};
+let S={n:12,start:'15:30',win:120,slot:15,names:'',mt:Object.assign({},MT),reg:true};
 let RT=[],regAt=null,regErr=false;// RT — команды из регистрации, по времени регистрации
 try{Object.assign(S,JSON.parse(localStorage.getItem('nvs-mentor')||'{}'))}catch(e){}
-if(!Array.isArray(S.m)||!S.m.some(x=>String(x||'').trim()))S.m=MENTORS.slice();
-$('mentors').insertAdjacentHTML('beforeend',TABLES.map((t,i)=>`<div class="mrow"><span><span class="dot" style="background:var(--t${t[1]})"></span>${t[0]}</span><input id="m${i}" placeholder="${TR[t[1]]}: имя ментора"></div>`).join(''));
+if(!S.mt||typeof S.mt!=='object')S.mt=Object.assign({},MT);
+TK.forEach(k=>{if(typeof S.mt[k]!=='string')S.mt[k]=MT[k]});
 const save=()=>{try{localStorage.setItem('nvs-mentor',JSON.stringify(S))}catch(e){}};
 // Адженда сдвинулась на 30 минут: старое сохранённое начало 15:00 → 15:30 (один раз)
 if(S.start==='15:00'&&!S.shift30){S.start='15:30';S.shift30=true;save()}
 const toMin=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const short=n=>{const p=n.split(/\s+/);return p.length>1?p[0]+' '+p[1][0]+'.':p[0]};
 const useReg=()=>!!S.reg&&RT.length>0;
-const nT=()=>useReg()?Math.min(18,RT.length):(+S.n||1);
-function teamName(i){const l=useReg()?RT:S.names.split('\n').map(x=>x.trim()).filter(Boolean);return l[i]||('Команда '+(i+1))}
+const nT=()=>Math.max(1,useReg()?RT.length:(+S.n||1));
+function teamName(i){const l=useReg()?RT:lines(S.names);return l[i]||('Команда '+(i+1))}
+// Слотов столько, чтобы самый маленький трек успел принять всех; команда идёт по трекам подряд
 function build(){
-  const n=Math.max(1,Math.min(18,nT())),waves=Math.ceil(n/6),slot=+S.slot||15,st=toMin(S.start||'15:30');
-  const slots=[];// slots[s] = array of 6 team indexes or -1
-  for(let w=0;w<waves;w++){
-    const members=[];for(let k=0;k<6;k++){const t=w*6+k;members.push(t<n?t:-1)}
-    // first half of the wave in row 1, second half in row 2
-    const inWave=members.filter(x=>x>=0),h=Math.ceil(inWave.length/2),lane=[inWave.slice(0,h),inWave.slice(h)];
-    for(let r=0;r<3;r++){const row=Array(6).fill(-1);
-      lane.forEach((ts,l)=>ts.forEach((t,p)=>{row[l*3+(p+r)%3]=t}));slots.push(row)}
-  }
-  return {n,waves,slot,st,slots,end:st+slots.length*slot};
+  const n=nT(),slot=+S.slot||15,st=toMin(S.start||'15:30'),M={};TK.forEach(k=>M[k]=lines(S.mt[k]));
+  const ok=TK.every(k=>M[k].length>0),ns=ok?Math.max(3,...TK.map(k=>Math.ceil(n/M[k].length))):3;
+  const grid=Array.from({length:ns},()=>({K:[],P:[],L:[]})),load={};TK.forEach(k=>load[k]=M[k].map(()=>0));
+  if(ok)for(let s=0;s<ns;s++)TK.forEach((k,o)=>{
+    const ts=[];for(let t=0;t<n;t++)if((t+o)%ns===s)ts.push(t);
+    const free=M[k].map((_,j)=>j).sort((a,b)=>load[k][a]-load[k][b]||a-b);
+    ts.forEach((t,i)=>{const j=free[i];load[k][j]++;grid[s][k].push({t,j})});
+  });
+  const tight=ok?TK.reduce((a,k)=>Math.ceil(n/M[k].length)>Math.ceil(n/M[a].length)?k:a,'K'):'K';
+  return {n,slot,st,ns,grid,M,load,ok,tight,end:st+ns*slot};
 }
 let P;
+const route=t=>{const out=[];P.grid.forEach((g,s)=>TK.forEach(k=>g[k].forEach(e=>{if(e.t===t)out.push({s,k,j:e.j})})));return out};
+const word=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'команда':a>=2&&a<=4&&(b<12||b>14)?'команды':'команд'};
+const sword=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'слот':a>=2&&a<=4&&(b<12||b>14)?'слота':'слотов'};
+const mword=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'ментор':a>=2&&a<=4&&(b<12||b>14)?'ментора':'менторов'};
 function render(){
-  P=build();const win=+S.win||120,need=P.slots.length*P.slot;
-  $('fit').innerHTML=need>win?`<span class="warn">Не помещается: нужно ${need} мин при окне ${win}. Уменьшите слот до ${Math.floor(win/P.slots.length)} мин.</span>`:`${P.waves} ${P.waves===1?'волна':'волны'} по 3 слота: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`;
-  const names=TABLES.map((t,i)=>S.m[i]?`<br><span class="mute" style="font-weight:500">${esc(S.m[i]).replace(/,\s*/g,'<br>')}</span>`:'');
-  $('grid').innerHTML=`<thead><tr><th>Слот</th>${TABLES.map((t,i)=>`<th><span class="dot" style="background:var(--t${t[1]})"></span>${t[0]} · ${TR[t[1]]}${names[i]}</th>`).join('')}</tr></thead><tbody>`+
-    P.slots.map((r,s)=>`<tr data-s="${s}"><td class="time">${fmt(P.st+s*P.slot)}–${fmt(P.st+(s+1)*P.slot)}</td>${r.map(t=>`<td>${t<0?'<span class="mute">—</span>':esc(teamName(t))}</td>`).join('')}</tr>`).join('')+'</tbody>';
-  $('rule').textContent=`Консультация ${P.slot-3} мин + 3 мин на переход. Команда переходит к следующему столу своего ряда по кругу: М → П → Пл → М. Ряд 1: М1, П1, Пл1; ряд 2: М2, П2, Пл2.`;
-  const route=t=>{const out=[];P.slots.forEach((r,s)=>{const j=r.indexOf(t);if(j>=0)out.push([s,j])});return out};
-  $('teams').innerHTML=Array.from({length:P.n},(_,t)=>`<div class="team panel"><b>${esc(teamName(t))}</b>${route(t).map(([s,j])=>`<div><span class="dot" style="background:var(--t${TABLES[j][1]})"></span>${fmt(P.st+s*P.slot)} · ${TABLES[j][0]} · ${TR[TABLES[j][1]]}${S.m[j]?' · '+esc(S.m[j]):''}</div>`).join('')}</div>`).join('');
+  P=build();const win=+S.win||120,need=P.ns*P.slot;
+  if(!P.ok)$('fit').innerHTML='<span class="warn">В каждом треке нужен хотя бы один ментор.</span>';
+  else{const mx=k=>Math.max(...P.load[k]);
+    $('fit').innerHTML=(need>win?`<span class="warn">Не помещается: нужно ${need} мин при окне ${win}. Уменьшите слот до ${Math.floor(win/P.ns)} мин или добавьте менторов в трек «${TR[P.tight]}».</span>`:`${P.ns} ${sword(P.ns)}: ${fmt(P.st)}–${fmt(P.end)}${need<win?`, резерв до ${fmt(P.st+win)}`:''}.`)+`<br>Больше всего команд на одного ментора: маркетинг ${mx('K')}, продукт ${mx('P')}, платежи ${mx('L')}.`}
+  $('grid').innerHTML=`<thead><tr><th>Слот</th>${TK.map(k=>`<th><span class="dot" style="background:var(--t${k})"></span>${TR[k]} <span class="mute">· ${P.M[k].length} ${mword(P.M[k].length)}</span></th>`).join('')}</tr></thead><tbody>`+
+    P.grid.map((g,s)=>`<tr data-s="${s}"><td class="time">${fmt(P.st+s*P.slot)}–${fmt(P.st+(s+1)*P.slot)}</td>${TK.map(k=>`<td>${g[k].length?g[k].map(e=>`<div>${esc(teamName(e.t))} <span class="mute">→ ${esc(P.M[k][e.j])}</span></div>`).join(''):'<span class="mute">—</span>'}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  $('rule').textContent=`Консультация ${P.slot-3} мин + 3 мин на переход. У каждого ментора своё место; команда проходит три трека подряд, по одному ментору в каждом, команды делятся между менторами поровну.`;
+  $('teams').innerHTML=Array.from({length:P.n},(_,t)=>`<div class="team panel"><b>${esc(teamName(t))}</b>${route(t).map(r=>`<div><span class="dot" style="background:var(--t${r.k})"></span>${fmt(P.st+r.s*P.slot)} · ${TR[r.k]} · ${esc(P.M[r.k][r.j])}</div>`).join('')}</div>`).join('');
   tick();
 }
 function tick(){
   const d=new Date(),now=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
-  const s=Math.floor((now-P.st)/P.slot);let cur=(s>=0&&s<P.slots.length)?s:-1;
+  const s=Math.floor((now-P.st)/P.slot),cur=(s>=0&&s<P.ns)?s:-1;
   document.querySelectorAll('#grid tr[data-s]').forEach(r=>r.classList.toggle('cur',+r.dataset.s===cur));
   const show=cur>=0?cur:(now<P.st?0:-1);
-  if(show<0){$('bLabel').textContent='Менторки';$('bNow').textContent='Завершены';$('bCount').textContent='—';$('cLabel').textContent='';$('bTables').innerHTML='';$('bCall').style.display='none';return}
+  if(show<0||!P.ok){$('bLabel').textContent='Менторки';$('bNow').textContent=P.ok?'Завершены':'Нет менторов';$('bCount').textContent='—';$('cLabel').textContent='';$('bTables').innerHTML='';$('bCall').style.display='none';return}
   const t0=P.st+show*P.slot,left=cur>=0?(t0+P.slot-now):(P.st-now);
   $('bLabel').textContent=cur>=0?'Сейчас':'Скоро старт';
-  $('bNow').textContent=`Слот ${show+1} из ${P.slots.length} · ${fmt(t0)}–${fmt(t0+P.slot)}`;
+  $('bNow').textContent=`Слот ${show+1} из ${P.ns} · ${fmt(t0)}–${fmt(t0+P.slot)}`;
   $('cLabel').textContent=cur>=0?'До перехода':'До старта';
   const sec=Math.max(0,Math.round(left*60));$('bCount').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
-  const nx=P.slots[show+1];
-  $('bTables').innerHTML=P.slots[show].map((t,j)=>`<div class="tb" style="--c:var(--t${TABLES[j][1]})"><div class="n">${TABLES[j][0]} · ${TR[TABLES[j][1]]}${S.m[j]?' · '+esc(S.m[j]):''}</div><div class="t">${t<0?'Свободно':esc(teamName(t))}</div><div class="x">Дальше: ${nx?(nx[j]<0?'свободно':esc(teamName(nx[j]))):'конец'}</div></div>`).join('');
-  // call next wave 5 min before its start
-  const ws=[];for(let w=0;w<P.waves;w++)ws.push(P.st+w*3*P.slot);
-  const nextW=ws.findIndex(w=>w>now&&w-now<=10);const c=$('bCall');
-  if(nextW>=0){const ids=P.slots[nextW*3].filter(x=>x>=0).map(teamName);c.style.display='block';c.textContent=`Проводник: в ${fmt(ws[nextW])} начинается волна ${nextW+1}. Ведите в C3: ${ids.join(', ')}.`}else c.style.display='none';
+  const g=P.grid[show],nx=P.grid[show+1];
+  $('bTables').innerHTML=TK.map(k=>P.M[k].map((m,j)=>{const a=g[k].find(e=>e.j===j),b=nx&&nx[k].find(e=>e.j===j);return `<div class="tb" style="--c:var(--t${k})"><div class="n">${TR[k]} · ${esc(m)}</div><div class="t">${a?esc(teamName(a.t)):'Свободно'}</div><div class="x">Дальше: ${nx?(b?esc(teamName(b.t)):'свободно'):'конец'}</div></div>`}).join('')).join('');
+  // Проводник: за 10 минут до слота — кого привести (у кого сессия начинается, а в прошлом слоте её не было)
+  const u=cur>=0?cur+1:0,tu=P.st+u*P.slot,c=$('bCall');
+  const at=x=>x>=0&&x<P.ns?new Set(TK.flatMap(k=>P.grid[x][k].map(e=>e.t))):new Set();
+  if(u<P.ns&&tu>now&&tu-now<=10){const prev=at(u-1),ids=[...at(u)].filter(t=>!prev.has(t)).sort((a,b)=>a-b).map(teamName);
+    if(ids.length){c.style.display='block';c.textContent=`Проводник: в ${fmt(tu)} приводите в C3: ${ids.join(', ')}.`}else c.style.display='none'}
+  else c.style.display='none';
 }
 function chatText(){
-  const lines=[`Менторские сессии — кабинет C3, 2 этаж`,`Каждая команда проходит 3 трека: маркетинг, продукт, платежи. Слот ${P.slot} мин.`,''];
-  for(let t=0;t<P.n;t++){const r=[];P.slots.forEach((row,s)=>{const j=row.indexOf(t);if(j>=0)r.push(`${fmt(P.st+s*P.slot)} ${TABLES[j][0]} (${TR[TABLES[j][1]]})`)});lines.push(`${teamName(t)}: ${r.join(' → ')}`)}
-  lines.push('','Возьмите ноутбук с черновиком и по 1–2 вопроса на каждый трек. За вами зайдёт OC за 5 минут до старта.');return lines.join('\n');
+  const L=[`Менторские сессии — кабинет C3, 2 этаж`,`Каждая команда проходит 3 трека: маркетинг, продукт, платежи. Слот ${P.slot} мин.`,''];
+  for(let t=0;t<P.n;t++)L.push(`${teamName(t)}: ${route(t).map(r=>`${fmt(P.st+r.s*P.slot)} ${P.M[r.k][r.j]} (${TR[r.k].toLowerCase()})`).join(' → ')}`);
+  L.push('','Возьмите ноутбук с черновиком и по 1–2 вопроса на каждый трек. За вами зайдёт OC за 5 минут до старта.');return L.join('\n');
 }
 $('cpChat').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(chatText());b.textContent='Скопировано'}catch(err){b.textContent='Не удалось скопировать'}setTimeout(()=>b.textContent='Скопировать график для чата',1800)});
+const auto=()=>{const b=build();if(!b.ok)return;const cap=Math.max(8,Math.floor((+S.win||120)/b.ns));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
 const bind=(id,k)=>{const el=$(id);el.value=S[k];el.addEventListener('input',()=>{S[k]=el.value;save();render()})};
 bind('nTeams','n');bind('start','start');bind('win','win');bind('slot','slot');bind('names','names');
-TABLES.forEach((_,i)=>{const el=$('m'+i);el.value=S.m[i]||'';el.addEventListener('input',()=>{S.m[i]=el.value;save();render()})});
-const auto=()=>{const n=nT(),w=Math.ceil(n/6),cap=Math.floor((+S.win||120)/(3*w));if(+S.slot>cap){S.slot=cap;$('slot').value=cap;save()}};
+TK.forEach(k=>{const el=$('mt'+k);el.value=S.mt[k];el.addEventListener('input',()=>{S.mt[k]=el.value;save();auto();render()})});
 $('nTeams').addEventListener('change',()=>{auto();render()});
-const word=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'команда':a>=2&&a<=4&&(b<12||b>14)?'команды':'команд'};
 function regUI(){
   const on=useReg();$('useReg').checked=!!S.reg;$('names').disabled=on;$('nTeams').disabled=on;
-  $('names').value=on?RT.join('\n'):S.names;$('nTeams').value=on?Math.min(18,RT.length):S.n;
+  $('names').value=on?RT.join('\n'):S.names;$('nTeams').value=on?RT.length:S.n;
   const t=regAt?regAt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
   $('regInfo').innerHTML=!S.reg?'Названия вводятся вручную.'
     :!RT.length?(regErr?'Не удалось загрузить регистрацию, пока используются названия ниже.':'В регистрации пока нет команд, можно ввести названия вручную.')
-    :`Из регистрации: ${RT.length} ${word(RT.length)} · обновлено ${t}${regErr?' (последняя попытка не удалась)':''}`+(RT.length>18?`<br><span class="warn">В ротацию помещается 18 команд, взяты первые 18 по времени регистрации.</span>`:'');
+    :`Из регистрации: ${RT.length} ${word(RT.length)} · обновлено ${t}${regErr?' (последняя попытка не удалась)':''}`;
 }
 async function loadReg(){
   if(!CONFIG.endpoint)return;
@@ -197,14 +211,15 @@ async function loadReg(){
   regUI();
 }
 $('useReg').addEventListener('change',e=>{S.reg=e.target.checked;save();auto();regUI();render()});
-// ===== Картинка для канала: команды, время и столы на одной PNG =====
+// ===== Картинка для канала: команды, время и менторы на одной PNG =====
 const COL={K:'#FF6FA7',P:'#A9C1FF',L:'#F2B01E'};
 let shotUrl=null,shotBlob=null;
 async function makeShot(){
   try{await Promise.all(['500','600','700'].map(w=>document.fonts.load(w+' 24px Inter')))}catch(e){}
-  const W=1080,pad=64,rowH=68,waveHead=72,waveGap=28,headH=340,footH=36;
-  const waves=[];for(let w=0;w<P.waves;w++){const ts=[];for(let t=w*6;t<Math.min(P.n,w*6+6);t++)ts.push(t);waves.push(ts)}
-  const H=headH+waves.reduce((a,ts)=>a+waveHead+ts.length*rowH+20+waveGap,0)+footH;
+  const W=1080,pad=64,rowH=84,gHead=72,gGap=28,headH=340,footH=36;
+  const rows=Array.from({length:P.n},(_,t)=>({t,r:route(t)})).filter(x=>x.r.length);
+  const groups=[];rows.forEach(x=>{const s0=x.r[0].s;let g=groups.find(g=>g.s===s0);if(!g){g={s:s0,items:[]};groups.push(g)}g.items.push(x)});groups.sort((a,b)=>a.s-b.s);
+  const H=headH+groups.reduce((a,g)=>a+gHead+g.items.length*rowH+20+gGap,0)+footH;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const font=(w,px)=>w+' '+px+'px Inter, -apple-system, "Segoe UI", sans-serif';
   const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
@@ -219,24 +234,23 @@ async function makeShot(){
   c.font=font(700,76);c.fillStyle='#fff';c.fillText('Менторские сессии',pad,y+100);
   c.font=font(500,30);c.fillStyle=mute;c.fillText('Кабинет C3, 2 этаж · '+fmt(P.st)+'–'+fmt(P.end)+' · слот '+P.slot+' мин',pad,y+152);
   x=pad;c.font=font(500,24);
-  [['K','М — маркетинг'],['P','П — продукт'],['L','Пл — платежи']].forEach(([k,t])=>{c.fillStyle=COL[k];c.beginPath();c.arc(x+8,y+202,8,0,7);c.fill();c.fillStyle='#fff';c.fillText(t,x+26,y+210);x+=c.measureText(t).width+64});
-  // волны
-  y=headH;const cw=160,cg=10,chipsW=3*cw+2*cg,cx0=W-pad-28-chipsW,nameW=cx0-(pad+28)-24;
-  waves.forEach((ts,w)=>{
-    const h=waveHead+ts.length*rowH+20,ws=P.st+w*3*P.slot;
+  TK.forEach(k=>{const t=TR[k];c.fillStyle=COL[k];c.beginPath();c.arc(x+8,y+202,8,0,7);c.fill();c.fillStyle='#fff';c.fillText(t,x+26,y+210);x+=c.measureText(t).width+64});
+  // группы по времени старта
+  y=headH;const cw=168,cg=10,chipsW=3*cw+2*cg,cx0=W-pad-28-chipsW,nameW=cx0-(pad+28)-24;
+  groups.forEach(g=>{
+    const h=gHead+g.items.length*rowH+20;
     rr(pad,y,W-2*pad,h,28);c.fillStyle='rgba(255,255,255,.07)';c.fill();c.strokeStyle='rgba(255,255,255,.16)';c.lineWidth=1.5;c.stroke();
-    c.font=font(700,32);c.fillStyle='#fff';const wt='Волна '+(w+1);c.fillText(wt,pad+28,y+50);
-    c.font=font(500,26);c.fillStyle=mute;c.fillText(fmt(ws)+'–'+fmt(ws+3*P.slot),pad+28+c.measureText(wt).width+40,y+50);
-    ts.forEach((t,i)=>{
-      const top=y+waveHead+i*rowH;
+    c.font=font(700,32);c.fillStyle='#fff';c.fillText('Старт в '+fmt(P.st+g.s*P.slot),pad+28,y+50);
+    g.items.forEach((it,i)=>{
+      const top=y+gHead+i*rowH;
       c.strokeStyle='rgba(255,255,255,.1)';c.lineWidth=1;c.beginPath();c.moveTo(pad+28,top);c.lineTo(W-pad-28,top);c.stroke();
-      c.font=font(700,30);let nm=teamName(t);if(c.measureText(nm).width>nameW)c.font=font(700,25);c.fillStyle='#fff';c.fillText(fit(nm,nameW),pad+28,top+44);
-      const route=[];P.slots.forEach((r,s)=>{const j=r.indexOf(t);if(j>=0)route.push([s,j])});
-      route.forEach(([s,j],k)=>{const tr=TABLES[j][1],bx=cx0+k*(cw+cg);
-        rr(bx,top+10,cw,48,24);c.globalAlpha=.2;c.fillStyle=COL[tr];c.fill();c.globalAlpha=1;c.strokeStyle=COL[tr];c.lineWidth=2;c.stroke();
-        c.font=font(600,24);c.fillStyle='#fff';c.textAlign='center';c.fillText(fmt(P.st+s*P.slot)+'  '+TABLES[j][0],bx+cw/2,top+42);c.textAlign='left'});
+      c.font=font(700,30);const nm=teamName(it.t);if(c.measureText(nm).width>nameW)c.font=font(700,25);c.fillStyle='#fff';c.fillText(fit(nm,nameW),pad+28,top+52);
+      it.r.forEach((r,k)=>{const bx=cx0+k*(cw+cg);
+        rr(bx,top+10,cw,64,20);c.globalAlpha=.2;c.fillStyle=COL[r.k];c.fill();c.globalAlpha=1;c.strokeStyle=COL[r.k];c.lineWidth=2;c.stroke();
+        c.textAlign='center';c.font=font(700,23);c.fillStyle='#fff';c.fillText(fmt(P.st+r.s*P.slot),bx+cw/2,top+38);
+        c.font=font(500,18);c.fillStyle='rgba(255,255,255,.88)';c.fillText(fit(short(P.M[r.k][r.j]),cw-20),bx+cw/2,top+62);c.textAlign='left'});
     });
-    y+=h+waveGap;
+    y+=h+gGap;
   });
   return new Promise(res=>cv.toBlob(res,'image/png'));
 }
@@ -244,11 +258,12 @@ $('mkImg').addEventListener('click',async e=>{
   const b=e.currentTarget;b.disabled=true;b.textContent='Собираем…';
   try{
     if(useReg())await loadReg();
+    if(!P.ok)throw new Error('в каждом треке нужен хотя бы один ментор');
     shotBlob=await makeShot();if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=URL.createObjectURL(shotBlob);
     $('shotImg').src=shotUrl;$('shotDl').href=shotUrl;
     const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
     const noNames=useReg()?false:!S.names.trim();
-    $('shotNote').textContent=`${P.n} ${word(P.n)} · ${P.waves} ${P.waves===1?'волна':'волны'} · собрано в ${t}`+(S.reg&&!RT.length?'. В регистрации пока нет команд — на картинке ручной список.':'')+(noNames?' Названий нет: на картинке «Команда 1, 2…».':'')+(useReg()&&RT.length>18?' В картинку вошли первые 18 команд.':'');
+    $('shotNote').textContent=`${P.n} ${word(P.n)} · ${P.ns} ${sword(P.ns)} · собрано в ${t}`+(S.reg&&!RT.length?'. В регистрации пока нет команд — на картинке ручной список.':'')+(noNames?' Названий нет: на картинке «Команда 1, 2…».':'');
     $('shot').hidden=false;$('shot').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(err){$('shot').hidden=false;$('shotNote').textContent='Не получилось собрать картинку: '+(err.message||err)}
   finally{b.disabled=false;b.textContent='Картинка для канала'}
